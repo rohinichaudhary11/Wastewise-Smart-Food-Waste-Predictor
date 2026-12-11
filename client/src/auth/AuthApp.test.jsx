@@ -31,7 +31,7 @@ describe('WasteWise account access', () => {
       if (url.endsWith('/auth/csrf')) return { ok: true, status: 200, json: async () => ({ csrfToken: 'csrf-test-token' }) };
       return { ok: false, status: 401, json: async () => ({ error: { code: 'SESSION_EXPIRED', message: 'Your session expired. Please sign in again.' } }) };
     }));
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', '/app');
     render(<AuthApp/>);
     expect(await screen.findByRole('heading', { name: 'Welcome Back!' })).toBeInTheDocument();
     expect(screen.queryByText('Your session expired. Please sign in again.')).not.toBeInTheDocument();

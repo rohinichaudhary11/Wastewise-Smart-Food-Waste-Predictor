@@ -3,6 +3,7 @@ import { config as loadEnv } from 'dotenv';
 import { z } from 'zod';
 
 loadEnv({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
+loadEnv({ path: fileURLToPath(new URL('../../.env.local', import.meta.url)), override: true });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

@@ -6,7 +6,8 @@
   "engines": { "node": ">=22.12 <27" },
   "workspaces": ["client", "server"],
   "scripts": {
-    "dev": "concurrently -k -n api,web -c green,blue \"npm:dev --workspace server\" \"npm:dev --workspace client\"",
+    "dev:infra": "docker compose up -d mongo mongo-init ml-service",
+    "dev": "npm run dev:infra && concurrently -k -n api,web -c green,blue \"npm:dev --workspace server\" \"npm:dev --workspace client\"",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"

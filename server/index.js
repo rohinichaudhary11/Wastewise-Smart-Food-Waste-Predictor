@@ -3,11 +3,26 @@ import { config } from './src/config.js';
 import { createApp } from './src/app.js';
 import * as models from './src/models/index.js';
 
-// Vercel's Express runtime invokes this exported app for each request and
-// reuses the module (and MongoDB connection) across warm invocations.
-await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
-await Promise.all(Object.values(models).map(model => model.createIndexes()));
-
 const app = createApp();
+let databasePromise;
 
-export default app;
+async function ensureDatabase() {
+  if (mongoose.connection.readyState === 1) return;
+  databasePromise ??= mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 })
+    .then(() => Promise.all(Object.values(models).map(model => model.createIndexes())))
+    .catch(error => {
+      databasePromise = null;
+      throw error;
+    });
+  await databasePromise;
+}
+
+export default async function handler(req, res) {
+  try {
+    await ensureDatabase();
+    return app(req, res);
+  } catch (error) {
+    console.error(`Could not connect to MongoDB (${error.name}).`);
+    return res.status(503).json({ error: { code: 'DATABASE_UNAVAILABLE', message: 'The database is temporarily unavailable.' } });
+  }
+}
