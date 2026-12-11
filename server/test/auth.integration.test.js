@@ -25,7 +25,7 @@ runIntegration('authentication and tenant boundaries with MongoDB', () => {
     const response = await context.agent.post('/api/v1/auth/register').set('X-CSRF-Token', context.token).send({
       organisationName: name, outletName: 'Main dining hall', name: 'Test Admin', email, password: 'test1234', timezone: 'Asia/Kolkata'
     });
-    expect(response.status).toBe(201);
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
     organisationIds.push(response.body.user.organisationId);
     return { ...context, user: response.body.user, response };
   }
