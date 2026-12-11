@@ -1,9 +1,8 @@
 from datetime import date, timedelta
 
 import anyio
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
+from httpx import ASGITransport, AsyncClient
 
 KEY = {"X-Internal-API-Key": "test-only-internal-key"}
 
