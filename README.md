@@ -3,8 +3,8 @@
 # 🌿 WasteWise — Smart Food Waste Predictor
 ### Prepare smarter. Waste less. Plan tomorrow's kitchen with confidence.
 
-[![React 19](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/) [![Vite 8](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=FFD62E)](https://vitejs.dev/) [![Node.js 22+](https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/) [![Python 3.12](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Express 5](https://img.shields.io/badge/Express-222222?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/) [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/) [![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/) [![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![React 19](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/) [![Vite 8](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=FFD62E)](https://vitejs.dev/) [![Node.js 22+](https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/) [![Express 5](https://img.shields.io/badge/Express-222222?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
+[![Python 3.12](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/) [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/) [![XGBoost](https://img.shields.io/badge/XGBoost-189FDD?style=flat-square&logo=xgboost&logoColor=white)](https://xgboost.readthedocs.io/) [![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/) [![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
 
 WasteWise helps restaurants and college canteens record daily preparation and leftovers, spot waste patterns, and make better food preparation decisions for the next service.
 
@@ -66,17 +66,17 @@ The application is split into a React client, an organisation-scoped Express API
 | --- | --- |
 | **1. Record** | Kitchen staff enter what was prepared, unserved leftovers, plate waste and service context. |
 | **2. Learn** | Analytics reveal recurring waste and demand patterns using the organisation's own records. |
-| **3. Forecast** | Baselines or a validated model estimate tomorrow's demand and provide a likely range. |
+| **3. Forecast** | The demand and food-waste pipelines estimate tomorrow's requirements and likely leftovers. |
 | **4. Decide** | A manager reviews the suggested quantities, chooses a service level and accepts or overrides the plan. |
 | **5. Improve** | Actual service records feed later backtests and help the team refine future preparation. |
 
-WasteWise predicts **demand**, not waste:
+WasteWise uses two independent prediction tasks:
 
 ```text
 consumed demand = quantity prepared - unserved leftover
 ```
 
-Plate waste is kept separate for portion insights. A sell-out is treated as censored demand: it indicates that true demand was at least the amount consumed. Such records are excluded from ordinary error metrics so they do not pull recommendations downward.
+The demand model predicts the next day's required quantity. The separate waste model predicts expected unserved leftovers plus plate waste. Both outputs are non-negative and retain their units. A sell-out is treated as censored demand: it indicates that true demand was at least the amount consumed. Such records are excluded from ordinary demand error metrics so they do not pull recommendations downward.
 
 * * *
 
@@ -212,6 +212,7 @@ API errors follow `{ "error": { "code": "...", "message": "..." } }`. Mutating r
 | Client application | React 19, Vite 8, Tailwind CSS 4, Recharts 3 |
 | Backend API | Node.js 22+, Express 5, Mongoose 9, Zod 4 |
 | Forecasting service | Python 3.12, FastAPI 0.165, pandas 3.1, scikit-learn 1.9, XGBoost 3.4 |
+| Prediction tasks | Independent XGBoost demand and food-waste regressors |
 | Data and deployment | MongoDB Atlas, GridFS, Docker Compose, Vercel |
 
 * * *
