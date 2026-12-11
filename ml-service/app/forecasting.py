@@ -158,6 +158,8 @@ def _split(frame: pd.DataFrame):
 def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
     if frame.empty:
         raise ValueError(f"No valid {task} records were supplied.")
+    if len(frame) < 4:
+        return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": {}, "training_records": len(frame), "validation_records": 0, "test_records": 0, "validation_metrics": {}, "test_metrics": {}, "baseline_metrics": {}, "baseline": "insufficient-history", "promoted": False, "residual_quantiles": {"p80": 0.0, "p90": 0.0}}
     train, validation, test = _split(frame)
     candidates = []
     for params in _candidate_params():
@@ -204,7 +206,8 @@ def train_outlet(request):
         tmp_active.write_text(json.dumps({"directory": destination.name, "model_version": version}), encoding="utf-8")
         tmp_active.replace(active)
         persist_outlet(root, outlet_hash)
-        return {key: value for key, value in manifest.items() if key != "tasks"} | {"tasks": tasks, "entries": [{"item_id": "all", "meal": "all", "promoted": tasks["demand"]["promoted"], "method": "xgboost_demand", "confidence": "high" if tasks["demand"]["promoted"] else "medium", "metrics": tasks["demand"]["test_metrics"], "baseline_metrics": tasks["demand"]["baseline_metrics"]}]}
+        confidence = "none" if tasks["demand"]["training_records"] < LOWER_RECORDS else ("high" if tasks["demand"]["promoted"] else "medium")
+        return {key: value for key, value in manifest.items() if key != "tasks"} | {"tasks": tasks, "entries": [{"item_id": "all", "meal": "all", "promoted": tasks["demand"]["promoted"], "method": "xgboost_demand" if confidence != "none" else "insufficient-history", "confidence": confidence, "metrics": tasks["demand"]["test_metrics"], "baseline_metrics": tasks["demand"]["baseline_metrics"]}]}
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise

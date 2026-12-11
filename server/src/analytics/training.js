@@ -1,4 +1,4 @@
-import { CalendarEvent, DailyLog, ModelRun, Outlet } from '../models/index.js';
+import { CalendarEvent, DailyLog, MenuItem, ModelRun, Outlet } from '../models/index.js';
 import { config } from '../config.js';
 
 export async function requestMl(path, options = {}) {
@@ -23,6 +23,8 @@ export async function trainOutlet({ organisationId, outletId, createdBy = null }
   if (!outlet) return null;
   const logs = await DailyLog.find({ organisation: organisationId, outlet: outlet._id }).sort({ date: 1 }).lean();
   if (!logs.length) return { skipped: true, reason: 'No outlet daily records are available.' };
+  const menu = await MenuItem.find({ organisation: organisationId, outlet: outlet._id }).lean();
+  const menuById = new Map(menu.map(item => [String(item._id), item]));
   const firstDate = logs[0].date;
   const lastDate = logs.at(-1).date;
   const events = await CalendarEvent.find({ organisation: organisationId, date: { $gte: firstDate, $lte: lastDate }, $or: [{ outlet: outlet._id }, { outlet: null }] }).select('date type').lean();
@@ -35,7 +37,16 @@ export async function trainOutlet({ organisationId, outletId, createdBy = null }
     eventByDate.set(event.date, flags);
   }
   const expectedCustomers = buildExpectedCustomers(logs);
-  const records = logs.map(log => ({ date: log.date, item_id: String(log.item), meal: log.meal, prepared: log.prepared, unserved_leftover: log.unservedLeftover, sold_out: log.soldOut, ...(eventByDate.get(log.date) || {}), expected_customer_count: expectedCustomers.get(`${log.date}|${log.meal}`) ?? null }));
+  const records = logs.map(log => {
+    const item = menuById.get(String(log.item)) || {};
+    return {
+      date: log.date, item_id: String(log.item), meal: log.meal, prepared: log.prepared,
+      unserved_leftover: log.unservedLeftover, plate_waste: log.plateWaste, sold_out: log.soldOut,
+      item_category: item.category, selling_price: item.sellingPrice, preparation_cost: item.costPerUnit,
+      shelf_life_hours: item.shelfLifeHours, storage_condition: item.storageCondition,
+      ...(eventByDate.get(log.date) || {}), expected_customer_count: expectedCustomers.get(`${log.date}|${log.meal}`) ?? null
+    };
+  });
   const trained = (await requestMl('/train', { method: 'POST', body: JSON.stringify({ outlet_id: String(outlet._id), records }) })).data;
   const run = await ModelRun.create({
     organisation: organisationId,

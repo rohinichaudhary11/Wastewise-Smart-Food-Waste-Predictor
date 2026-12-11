@@ -3,12 +3,14 @@ import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import * as models from './models/index.js';
 import { scheduleWeeklyTraining } from './analytics/training.js';
+import { seedMenuCatalogue } from './operations/menuCatalogue.js';
 
 const app = createApp();
 
 try {
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   await Promise.all(Object.values(models).map(model => model.createIndexes()));
+  await seedMenuCatalogue();
   app.listen(config.PORT, '0.0.0.0', () => {
     console.info(`WasteWise API listening on port ${config.PORT}`);
   });

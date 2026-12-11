@@ -1,22 +1,59 @@
-# ML service and training
+# XGBoost ML service and training
 
-The FastAPI service is an internal dependency: only the Express API calls it with `X-Internal-API-Key`. In production, do not publish its port. `POST /api/v1/model-runs/:outletId/train` loads logs and calendar context after checking the outlet belongs to the signed-in user's organisation. Production ML receives those rows only. `POST /train`, `POST /predict`, and `GET /models/{outletId}` are the internal service endpoints; `GET /health` is an unauthenticated liveness check.
+WasteWise keeps the existing FastAPI architecture. Express is the only caller
+of the private ML service and authenticates with `X-Internal-API-Key`.
 
-The training target is `prepared - unserved_leftover`. Rows marked sold out are censored (their demand is a lower bound), so they are excluded from model fitting and error metrics, retained in the service history for sell-out-rate features, and counted separately in per-group training metadata. Plate waste is not part of the demand target. Expected customer count is estimated from prior service attendance for the same meal and weekday when available; same-day actual attendance is never sent as a prediction feature. Calendar context flags come from saved events.
+## Production models
 
-Models are fit separately for each outlet/item/meal group. Under 7 uncensored records requires a manager estimate and returns no confidence; 7–27 uncensored records use a recent/same-weekday median with low confidence; at 28 or more records, Ridge, Random Forest and LightGBM point and quantile candidates are evaluated against same-weekday and rolling-median baselines. Validation uses chronological expanding windows (`TimeSeriesSplit`), never a shuffled split. A candidate is retained only when its aggregate validation MAE is strictly lower than the best baseline MAE. Otherwise predictions keep the baseline. Quantile LightGBM models estimate P50/P80/P90; predictions are constrained to nondecreasing quantiles. The starting thresholds are configurable with `MIN_BASELINE_RECORDS` and `MIN_MODEL_RECORDS`. Tomorrow's Plan selects P50/P80/P90 by service level and rounds the chosen demand upward to the menu item's batch size.
+Two independent `XGBRegressor` pipelines are trained per outlet:
 
-Metrics include MAE, WAPE, signed bias, per-quantile pinball loss and P50–P90 interval coverage when enough expanding-window folds exist. Censored rows are reported in `row_count` and `uncensored_row_count` separately. Confidence for promoted models is based on backtest MAE improvement; baseline/cold-start confidence stays low or none. Metrics describe each outlet's own historical validation only; they are not a guarantee of future accuracy.
+1. **Demand** predicts the next service's consumed quantity: `prepared - unserved_leftover`.
+2. **Waste** predicts unused quantity: `unserved_leftover + plate_waste`.
 
-The model service writes versioned manifests and joblib artifacts to the persistent `wastewise-models` volume. The outlet directory is derived from a one-way hash of the outlet ID. Artifacts are created only by the service and are never accepted from users. Registry manifests include UTC training time, data range, row counts, candidate and baseline metrics, per-group promotion, confidence and artifact metadata. The Express server stores a corresponding `ModelRun` scoped to the organisation and outlet. Training is available on demand to admin/manager roles and scheduled weekly while the API process is running; a stopped API does not run scheduled work.
+Demand sell-outs are censored and excluded from demand fitting; waste rows are
+retained. Both targets are non-negative and use the menu item's recorded unit
+(kg, litre, plate or piece). The service stores the unit with waste predictions;
+the application must not silently convert pieces or plates to kilograms.
 
-## Benchmark use
+Features include item/category/meal, weekday/month/weekend, calendar flags,
+historical lags and rolling demand, previous preparation/waste, attendance,
+price/cost, capacity, shelf life and storage condition. Same-day actual
+attendance is never used as a future feature.
 
-`data/prepare_benchmarks.py` only converts an operator-selected local CSV into date/item sales aggregates. It is for pipeline experiments and is not connected to the production training route. No source dataset was downloaded as part of this phase. See [DATA.md](./DATA.md) for the license review and manual prerequisites. The French bakery and optional food-order Kaggle licenses could not be verified from their page metadata, so those downloads remain blocked pending manual license review. The Stuttgart Mendeley dataset page lists CC BY 4.0; attribute Fabian Taigel and DOI `10.17632/xv5kp6mxv7.1` when using it.
+Candidate XGBoost parameter sets are selected on a chronological validation
+split, then refit on train plus validation and scored on a held-out test split.
+Metrics include MAE, RMSE, R² and WAPE. A same-weekday/rolling baseline is
+recorded for comparison. Metrics are outlet-history measurements, not a claim
+of real-world accuracy.
 
-## References
+Artifacts are versioned in the configured model directory/GridFS store:
 
-- [scikit-learn expanding-window `TimeSeriesSplit`](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html)
-- [scikit-learn quantile regression example](https://scikit-learn.org/stable/auto_examples/applications/plot_time_series_lagged_features.html)
-- [FastAPI API key header security reference](https://fastapi.tiangolo.com/reference/security/)
-- [LightGBM quantile objective](https://lightgbm.readthedocs.io/en/latest/Parameters.html#objective)
+- `demand_xgboost_model.json` and `demand_xgboost_pipeline.joblib`
+- `waste_xgboost_model.json` and `waste_xgboost_pipeline.joblib`
+- `manifest.json` with training date, source, feature configuration, split sizes,
+  parameters and validation/test metrics
+
+Models are trained on demand through `POST /api/v1/model-runs/:outletId/train`
+or by the weekly scheduler. They are loaded at prediction time and are not
+retrained during application startup.
+
+## ML endpoints
+
+- `GET /health` — public liveness check
+- `POST /train` — internal outlet training
+- `POST /predict/demand` — independent demand prediction with P50/P80/P90
+- `POST /predict/waste` — independent waste prediction and unit
+- `POST /predict` — compatibility alias for demand
+- `GET /model/info?outlet_id=...` — model manifest and history
+- `GET /model/metrics?outlet_id=...` — demand/waste metrics
+
+## Data workflow
+
+Production training receives MongoDB historical records. For manual CSV
+fallbacks, validate and normalise a licensed file with
+`data/prepare_training_dataset.py`. Kaggle API credentials are optional; raw
+downloads remain outside the repository until licensing is reviewed. When no
+licensed dish-level dataset is available, generate the clearly labelled 7,200
+record fixture with `data/generate_indian_dataset.py`. Synthetic data is for
+pipeline checks only and must never be presented as measured restaurant
+performance.

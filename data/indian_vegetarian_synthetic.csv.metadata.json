@@ -1,0 +1,7 @@
+{
+  "source": "synthetic_indian_vegetarian",
+  "synthetic": true,
+  "seed": 20261211,
+  "row_count": 7200,
+  "disclaimer": "Generated values are not observed kitchen data and cannot establish real-world accuracy."
+}

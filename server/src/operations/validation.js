@@ -11,10 +11,15 @@ export const menuItemSchema = z.object({
   outletId: objectId,
   name: z.string().trim().min(2).max(100),
   category: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(500).default(''),
+  cuisine: z.string().trim().min(2).max(60).default('Indian'),
+  isVegetarian: z.boolean().default(true),
   unit: z.enum(['kg', 'litre', 'plate', 'piece']),
+  sellingPrice: z.coerce.number().finite().nonnegative().max(1_000_000).default(0),
   costPerUnit: z.coerce.number().finite().nonnegative().max(1_000_000),
   batchSize: z.coerce.number().finite().positive().max(1_000_000),
   shelfLifeHours: z.coerce.number().int().nonnegative().max(8760),
+  storageCondition: z.string().trim().min(2).max(60).default('ambient'),
   isSafelyReusable: z.boolean().default(false)
 }).strict();
 

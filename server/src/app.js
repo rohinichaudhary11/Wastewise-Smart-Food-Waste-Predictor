@@ -14,6 +14,7 @@ import modelRoutes from './analytics/modelRoutes.js';
 import forecastRoutes from './analytics/forecastRoutes.js';
 import reportsRouter from './reports/routes.js';
 import { scheduleWeeklyTraining } from './analytics/training.js';
+import { seedMenuCatalogue } from './operations/menuCatalogue.js';
 import * as models from './models/index.js';
 
 function rejectUnsafeKeys(value, depth = 0) {
@@ -109,6 +110,7 @@ let vercelAppPromise;
 export default async function vercelHandler(req, res) {
   vercelAppPromise ??= mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 })
     .then(() => Promise.all(Object.values(models).map(model => model.createIndexes())))
+    .then(() => seedMenuCatalogue())
     .then(() => createApp());
   const app = await vercelAppPromise;
   if (req.url.startsWith('/index.js')) {

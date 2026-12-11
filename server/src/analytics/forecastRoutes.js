@@ -79,7 +79,7 @@ router.get('/', async (req, res, next) => {
       item: { id: forecast.item?._id, name: forecast.item?.name || 'Archived item', category: forecast.item?.category || '', unit: forecast.item?.unit || '', batchSize: forecast.item?.batchSize || 1, isSafelyReusable: forecast.item?.isSafelyReusable || false },
       manualEstimate: forecast.inputs?.managerEstimate ?? null,
       meal: forecast.meal, serviceLevel: forecast.serviceLevel, quantiles: forecast.quantiles,
-      likelyRange: forecast.likelyRange, baselineP50: forecast.baselineP50,
+      likelyRange: forecast.likelyRange, baselineP50: forecast.baselineP50, wastePrediction: forecast.wastePrediction || null,
       recommendedQuantity: forecast.recommendedQuantity, finalQuantity: forecast.finalQuantity,
       status: forecast.status, decisionNote: forecast.decisionNote, confidence: forecast.confidence,
       method: forecast.method, modelVersion: forecast.modelVersion, reasons: forecast.reasons,
@@ -123,7 +123,9 @@ router.post('/generate', async (req, res, next) => {
         const flags = flagsByDate.get(predictionDate) || { holiday: false, exam: false, event: false };
         const mlHistory = history.map(log => ({
           date: log.date, item_id: String(log.item), meal: log.meal, prepared: log.prepared,
-          unserved_leftover: log.unservedLeftover, sold_out: log.soldOut,
+          unserved_leftover: log.unservedLeftover, plate_waste: log.plateWaste, sold_out: log.soldOut,
+          item_category: item.category, selling_price: item.sellingPrice, preparation_cost: item.costPerUnit,
+          shelf_life_hours: item.shelfLifeHours, storage_condition: item.storageCondition,
           ...(flagsByDate.get(log.date) || { holiday: false, exam: false, event: false }),
           expected_customer_count: getExpectedCustomerCount(customerEstimates, log.date, serviceMeal)
         }));
@@ -132,10 +134,12 @@ router.post('/generate', async (req, res, next) => {
         let prediction;
         let source = 'ml-service';
         try {
-          prediction = (await requestMl('/predict', { method: 'POST', body: JSON.stringify({
+          prediction = (await requestMl('/predict/demand', { method: 'POST', body: JSON.stringify({
             outlet_id: String(outlet._id), item_id: String(item._id), meal: serviceMeal,
             prediction_date: predictionDate, history: mlHistory, ...flags,
-            expected_customer_count: expected, manual_estimate: item.manualEstimates?.[serviceMeal] ?? null
+            expected_customer_count: expected, manual_estimate: item.manualEstimates?.[serviceMeal] ?? null,
+            item_category: item.category, selling_price: item.sellingPrice, preparation_cost: item.costPerUnit,
+            shelf_life_hours: item.shelfLifeHours, storage_condition: item.storageCondition
           }) })).data;
         } catch {
           source = 'baseline-fallback';
@@ -149,12 +153,23 @@ router.post('/generate', async (req, res, next) => {
         const baselineP50 = baseline.center;
         const recommendedQuantity = roundUpToBatch(quantiles[serviceLevels[serviceLevel]], item.batchSize);
         const range = { min: quantiles.p50, max: quantiles.p90 };
+        let wastePrediction = null;
+        try {
+          wastePrediction = (await requestMl('/predict/waste', { method: 'POST', body: JSON.stringify({
+            outlet_id: String(outlet._id), item_id: String(item._id), meal: serviceMeal,
+            prediction_date: predictionDate, history: mlHistory, ...flags,
+            expected_customer_count: expected, item_category: item.category, selling_price: item.sellingPrice,
+            preparation_cost: item.costPerUnit, shelf_life_hours: item.shelfLifeHours, storage_condition: item.storageCondition
+          }) })).data;
+        } catch {
+          wastePrediction = null;
+        }
         const modelRun = await ModelRun.findOne({ organisation: req.auth.organisationId, outlet: outlet._id, modelVersion: prediction.model_version }).select('_id').lean();
         const identity = { organisation: req.auth.organisationId, outlet: outlet._id, item: item._id, predictionDate, meal: serviceMeal };
         const forecast = await Forecast.findOne(identity) || new Forecast({ ...identity, status: 'pending' });
-        Object.assign(forecast, { timezone: outlet.timezone, serviceLevel, quantiles, likelyRange: range, baselineP50, recommendedQuantity, inputs: { history: mlHistory, expectedCustomerCount: expected, calendar: flags, batchSize: item.batchSize, reusable: item.isSafelyReusable, managerEstimate: item.manualEstimates?.[serviceMeal] ?? null, source }, reasons: prediction.reasons || [], confidence: prediction.confidence, method: prediction.method, modelRun: modelRun?._id || null, modelVersion: prediction.model_version });
+        Object.assign(forecast, { timezone: outlet.timezone, serviceLevel, quantiles, likelyRange: range, baselineP50, recommendedQuantity, wastePrediction, inputs: { history: mlHistory, expectedCustomerCount: expected, calendar: flags, batchSize: item.batchSize, reusable: item.isSafelyReusable, managerEstimate: item.manualEstimates?.[serviceMeal] ?? null, source }, reasons: prediction.reasons || [], confidence: prediction.confidence, method: prediction.method, modelRun: modelRun?._id || null, modelVersion: prediction.model_version });
         await forecast.save();
-        plans.push({ forecastId: forecast._id, item: { id: item._id, name: item.name, category: item.category, unit: item.unit, batchSize: item.batchSize, isSafelyReusable: item.isSafelyReusable }, meal: serviceMeal, serviceLevel, quantiles, likelyRange: range, baselineP50, recommendedQuantity, finalQuantity: forecast.finalQuantity, status: forecast.status, decisionNote: forecast.decisionNote, confidence: forecast.confidence, method: prediction.method, modelVersion: prediction.model_version, reasons: prediction.reasons || [], historyCount: history.length, uncensoredHistoryCount: uncensoredCount, expectedCustomerCount: expected, lastSimilarDays: lastSimilarDays(history, predictionDate), source, needsEstimate: false });
+        plans.push({ forecastId: forecast._id, item: { id: item._id, name: item.name, category: item.category, unit: item.unit, batchSize: item.batchSize, isSafelyReusable: item.isSafelyReusable }, meal: serviceMeal, serviceLevel, quantiles, likelyRange: range, baselineP50, wastePrediction, recommendedQuantity, finalQuantity: forecast.finalQuantity, status: forecast.status, decisionNote: forecast.decisionNote, confidence: forecast.confidence, method: prediction.method, modelVersion: prediction.model_version, reasons: prediction.reasons || [], historyCount: history.length, uncensoredHistoryCount: uncensoredCount, expectedCustomerCount: expected, lastSimilarDays: lastSimilarDays(history, predictionDate), source, needsEstimate: false });
       }
     }
     await AuditLog.create({ organisation: req.auth.organisationId, actor: req.auth.userId, action: 'forecast.generated', entityType: 'Forecast', metadata: { outlet: String(outlet._id), predictionDate, meal: meal || 'all', serviceLevel, itemCount: plans.length } });

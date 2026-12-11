@@ -14,6 +14,13 @@ const forecastSchema = new mongoose.Schema({
     p80: { type: Number, min: 0, required: true },
     p90: { type: Number, min: 0, required: true }
   },
+  wastePrediction: {
+    quantity: { type: Number, min: 0, default: null },
+    unit: { type: String, default: null },
+    method: { type: String, default: null },
+    confidence: { type: String, enum: ['none', 'low', 'medium', 'high', null], default: null },
+    modelVersion: { type: String, default: null }
+  },
   likelyRange: { min: { type: Number, min: 0, required: true }, max: { type: Number, min: 0, required: true } },
   baselineP50: { type: Number, min: 0, default: null },
   recommendedQuantity: { type: Number, min: 0, required: true },

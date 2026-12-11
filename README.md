@@ -211,7 +211,7 @@ API errors follow `{ "error": { "code": "...", "message": "..." } }`. Mutating r
 | --- | --- |
 | Client application | React 19, Vite 8, Tailwind CSS 4, Recharts 3 |
 | Backend API | Node.js 22+, Express 5, Mongoose 9, Zod 4 |
-| Forecasting service | Python 3.12, FastAPI 0.165, pandas 3.1, scikit-learn 1.9, LightGBM 4.7 |
+| Forecasting service | Python 3.12, FastAPI 0.165, pandas 3.1, scikit-learn 1.9, XGBoost 3.4 |
 | Data and deployment | MongoDB Atlas, GridFS, Docker Compose, Vercel |
 
 * * *
