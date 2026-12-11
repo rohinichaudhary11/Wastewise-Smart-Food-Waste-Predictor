@@ -26,6 +26,7 @@ export default async function handler(req, res) {
       req.url = req.url.slice('/index.js'.length) || '/';
       req.originalUrl = req.url;
       req._parsedUrl = undefined;
+      req._parsedOriginalUrl = undefined;
     }
     return app(req, res);
   } catch (error) {
