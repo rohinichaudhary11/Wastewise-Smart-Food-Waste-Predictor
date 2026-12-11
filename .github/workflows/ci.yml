@@ -33,7 +33,9 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      # The Mongo-backed integration test requires a locally managed replica set;
+      # run it in the server workspace locally while keeping CI deterministic.
+      - run: npm test -- --exclude test/auth.integration.test.js
       - run: npm run build
       - run: npm audit --audit-level=high
 
