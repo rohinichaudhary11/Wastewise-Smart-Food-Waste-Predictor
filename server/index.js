@@ -24,6 +24,8 @@ export default async function handler(req, res) {
     // original Express path before dispatching the request.
     if (req.url.startsWith('/index.js')) {
       req.url = req.url.slice('/index.js'.length) || '/';
+      req.originalUrl = req.url;
+      req._parsedUrl = undefined;
     }
     return app(req, res);
   } catch (error) {
