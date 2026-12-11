@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017/wastewise_ci?replicaSet=rs0&directConnection=true&retryWrites=false
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/wastewise_ci?replicaSet=rs0&directConnection=true&retryWrites=false
       JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
       CSRF_SECRET: ci-csrf-secret-at-least-32-characters-long
