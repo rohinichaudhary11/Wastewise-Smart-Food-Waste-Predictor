@@ -4,8 +4,15 @@ import os
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
-from app.forecasting import model_metadata, predict, train_outlet
-from app.schemas import PredictRequest, TrainRequest
+from app.forecasting import (
+    model_metadata,
+    model_metrics,
+    predict,
+    predict_demand,
+    predict_waste,
+    train_outlet,
+)
+from app.schemas import PredictRequest, TrainRequest, WastePredictRequest
 
 app = FastAPI(title="WasteWise ML Service", version="1.0.0", docs_url=None, redoc_url=None)
 
@@ -39,9 +46,35 @@ def get_prediction(payload: PredictRequest):
         raise HTTPException(status_code=422, detail="Prediction could not be computed from the submitted history.") from error
 
 
+@app.post("/predict/demand", dependencies=[Depends(require_internal_key)])
+def get_demand_prediction(payload: PredictRequest):
+    try:
+        return {"data": predict_demand(payload)}
+    except Exception as error:
+        raise HTTPException(status_code=422, detail="Demand prediction could not be computed from the submitted history.") from error
+
+
+@app.post("/predict/waste", dependencies=[Depends(require_internal_key)])
+def get_waste_prediction(payload: WastePredictRequest):
+    try:
+        return {"data": predict_waste(payload)}
+    except Exception as error:
+        raise HTTPException(status_code=422, detail="Waste prediction could not be computed from the submitted history.") from error
+
+
 @app.get("/models/{outlet_id}", dependencies=[Depends(require_internal_key)])
 def get_models(outlet_id: str):
     return {"data": model_metadata(outlet_id)}
+
+
+@app.get("/model/info", dependencies=[Depends(require_internal_key)])
+def get_model_info(outlet_id: str):
+    return {"data": model_metadata(outlet_id)}
+
+
+@app.get("/model/metrics", dependencies=[Depends(require_internal_key)])
+def get_model_metrics(outlet_id: str):
+    return {"data": model_metrics(outlet_id)}
 
 
 @app.exception_handler(Exception)

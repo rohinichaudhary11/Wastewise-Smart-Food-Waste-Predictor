@@ -17,6 +17,14 @@ class ServiceRecord(BaseModel):
     exam: bool = False
     event: bool = False
     expected_customer_count: float | None = Field(default=None, ge=0)
+    item_category: str = Field(default="Uncategorised", min_length=1, max_length=80)
+    selling_price: float | None = Field(default=None, ge=0)
+    preparation_cost: float | None = Field(default=None, ge=0)
+    capacity: float | None = Field(default=None, ge=0)
+    shelf_life_hours: float | None = Field(default=None, ge=0)
+    storage_condition: str = Field(default="ambient", min_length=1, max_length=40)
+    plate_waste: float = Field(default=0, ge=0)
+    customer_count: float | None = Field(default=None, ge=0)
 
 
 class TrainRequest(BaseModel):
@@ -39,6 +47,16 @@ class PredictRequest(BaseModel):
     event: bool = False
     expected_customer_count: float | None = Field(default=None, ge=0)
     manual_estimate: float | None = Field(default=None, ge=0)
+    item_category: str = Field(default="Uncategorised", min_length=1, max_length=80)
+    selling_price: float | None = Field(default=None, ge=0)
+    preparation_cost: float | None = Field(default=None, ge=0)
+    capacity: float | None = Field(default=None, ge=0)
+    shelf_life_hours: float | None = Field(default=None, ge=0)
+    storage_condition: str = Field(default="ambient", min_length=1, max_length=40)
+
+
+class WastePredictRequest(PredictRequest):
+    prepared_quantity: float | None = Field(default=None, ge=0)
 
 
 class Prediction(BaseModel):
