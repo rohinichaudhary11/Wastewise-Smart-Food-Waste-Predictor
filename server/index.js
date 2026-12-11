@@ -20,6 +20,11 @@ async function ensureDatabase() {
 export default async function handler(req, res) {
   try {
     await ensureDatabase();
+    // Vercel rewrites requests through the function entrypoint. Restore the
+    // original Express path before dispatching the request.
+    if (req.url.startsWith('/index.js')) {
+      req.url = req.url.slice('/index.js'.length) || '/';
+    }
     return app(req, res);
   } catch (error) {
     console.error(`Could not connect to MongoDB (${error.name}).`);

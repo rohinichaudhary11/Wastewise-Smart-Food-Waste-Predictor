@@ -6,7 +6,7 @@
     "index.js": { "maxDuration": 300 }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.js" }
+    { "source": "/(.*)", "destination": "/index.js/$1" }
   ],
   "crons": [
     { "path": "/api/cron/weekly-training", "schedule": "0 2 * * 1" }
