@@ -111,5 +111,11 @@ export default async function vercelHandler(req, res) {
     .then(() => Promise.all(Object.values(models).map(model => model.createIndexes())))
     .then(() => createApp());
   const app = await vercelAppPromise;
+  if (req.url.startsWith('/index.js')) {
+    req.url = req.url.slice('/index.js'.length) || '/';
+    req.originalUrl = req.url;
+    req._parsedUrl = undefined;
+    req._parsedOriginalUrl = undefined;
+  }
   return app(req, res);
 }
