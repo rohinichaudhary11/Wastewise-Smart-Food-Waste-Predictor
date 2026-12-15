@@ -226,6 +226,10 @@ API errors follow `{ "error": { "code": "...", "message": "..." } }`. Mutating r
 - [Local deployment and operations](docs/DEPLOYMENT.md)
 - [Vercel deployment](docs/VERCEL_DEPLOYMENT.md)
 - [Project phases](docs/PHASES.md)
+- [Local verification checklist](docs/LOCAL_CHECKLIST.md)
+- [Data handling guide](docs/DATA_HANDLING.md)
+- [Suggested demo flow](docs/DEMO_FLOW.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 * * *
 
