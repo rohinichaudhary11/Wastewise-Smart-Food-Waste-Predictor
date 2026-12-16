@@ -180,18 +180,31 @@ function Workspace({ session }) {
   const [theme, setTheme] = useState(() => window.localStorage.getItem('wastewise-theme') === 'dark' ? 'dark' : 'light');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
   const activeSection = location.pathname.split('/')[2] || 'dashboard';
   const toggleTheme = () => setTheme(current => {
     const next = current === 'dark' ? 'light' : 'dark';
     window.localStorage.setItem('wastewise-theme', next);
     return next;
   });
+  useEffect(() => {
+    document.title = `${session.organisation.name} · WasteWise`;
+    return () => { document.title = 'WasteWise'; };
+  }, [session.organisation.name]);
+  useEffect(() => {
+    const closeOnEscape = event => { if (event.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    return () => { window.removeEventListener('keydown', closeOnEscape); document.body.style.overflow = ''; };
+  }, [mobileOpen]);
   const admin = session.user.role === 'admin';
   const outlets = useQuery({ queryKey: ['outlets'], queryFn: () => apiFetch('/outlets') });
   const users = useQuery({ queryKey: ['users'], queryFn: () => apiFetch('/users'), enabled: admin });
   const logout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try { await signOut(); }
-    catch (error) { if (error.status !== 401) { setNotice(`Could not sign out: ${error.message}`); return; } }
+    catch (error) { if (error.status !== 401) { setNotice(`Could not sign out: ${error.message}`); setLoggingOut(false); return; } }
     cache.clear();
     window.location.assign('/login');
   };
@@ -222,16 +235,16 @@ function Workspace({ session }) {
       <Link className="app-brand" to="/app/dashboard" onClick={() => setMobileOpen(false)}><span className="app-brand-mark"><Leaf size={20}/></span><span>WasteWise<small>SMART FOOD INSIGHTS</small></span></Link>
       <span className="sidebar-section-label">WORKSPACE</span>
       <nav className="app-sidebar-nav" aria-label="Main navigation">{navItems.map(({ key, label, icon: Icon }) => <Link key={key} to={`/app/${key}`} className={`app-sidebar-link${activeSection === key ? ' active' : ''}`} aria-current={activeSection === key ? 'page' : undefined} onClick={() => setMobileOpen(false)}><Icon size={17}/><span>{label}</span>{key === 'ai-predictions'&&<span className="nav-ai-dot"/>}</Link>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-impact"><span><Sprout size={15}/> Less waste, more good.</span><small>One thoughtful service at a time.</small></div><button className="app-sidebar-link sidebar-logout" type="button" onClick={logout}><LogOut size={17}/><span>Logout</span></button></div>
+      <div className="sidebar-bottom"><div className="sidebar-impact"><span><Sprout size={15}/> Less waste, more good.</span><small>One thoughtful service at a time.</small></div><button className="app-sidebar-link sidebar-logout" type="button" onClick={logout} disabled={loggingOut}><LogOut size={17}/><span>{loggingOut ? 'Signing out…' : 'Logout'}</span></button></div>
     </aside>
     <div className="app-main">
       <header className="app-topbar"><div className="topbar-mobile"><button className="mobile-menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><Link className="app-brand compact-brand" to="/app/dashboard"><span className="app-brand-mark"><Leaf size={18}/></span><span>WasteWise</span></Link></div>
         <div className="topbar-heading"><span>{dateLabel}</span><strong>Good {greeting}, {firstName}!</strong></div>
-        <div className="topbar-actions"><button className="topbar-icon-button" type="button" aria-label="Open history and reports" title="History and reports" onClick={() => navigate('/app/history-reports')}><Search size={17}/></button><button className="topbar-icon-button" type="button" aria-label="View alerts" title="Waste alerts" onClick={() => navigate('/app/waste-analytics')}><Bell size={17}/><i/></button><div className="topbar-organisation"><span>{session.organisation.name}</span><small>{session.organisation.slug}</small></div><div className="topbar-profile" title={`${session.user.name} - ${roleName(session.user.role)}`}><span className="profile-avatar">{session.user.name.split(' ').map(part => part[0]).slice(0,2).join('').toUpperCase()}</span><span className="profile-name">{session.user.name}</span></div><button className="theme-toggle app-theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark'?<Sun size={15}/>:<Moon size={15}/>}</button></div>
+        <div className="topbar-actions"><button className="topbar-icon-button" type="button" aria-label="Open history and reports" title="History and reports" onClick={() => navigate('/app/history-reports')}><Search size={17}/></button><button className="topbar-icon-button" type="button" aria-label="View alerts" title="Waste alerts" onClick={() => navigate('/app/waste-analytics')}><Bell size={17}/><i/></button><div className="topbar-organisation"><span>{session.organisation.name}</span><small>{session.organisation.slug}</small></div><button className="topbar-profile" type="button" title={`${session.user.name} - ${roleName(session.user.role)}`} onClick={() => navigate('/app/settings')}><span className="profile-avatar">{session.user.name.split(' ').map(part => part[0]).slice(0,2).join('').toUpperCase()}</span><span className="profile-name">{session.user.name}</span></button><button className="theme-toggle app-theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark'?<Sun size={15}/>:<Moon size={15}/>}</button></div>
       </header>
       <main className="app-page-content">
         {activeSection === 'settings' ? <SettingsView session={session} outlets={outlets} users={users} admin={admin} setNotice={setNotice} cache={cache}/> : <Operations key={activeSection} outletsQuery={outlets} role={session.user.role} initialView={operationView} hideNavigation onNavigate={goToOperation} timezone={timezone}/>}
-        {notice&&<div className="notice-bar" role="status"><Check size={15}/>{notice}<button aria-label="Dismiss notice" onClick={() => setNotice('')}>?</button></div>}
+        {notice&&<div className="notice-bar" role="status"><Check size={15}/>{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}><X size={15}/></button></div>}
       </main>
     </div>
   </div>;
@@ -240,7 +253,7 @@ function Workspace({ session }) {
 function SettingsView({ session, outlets, users, admin, setNotice, cache }) {
   return <section className="settings-view"><div className="settings-view-heading"><span className="eyebrow">WORKSPACE PREFERENCES</span><h1>Settings</h1><p>Manage your organisation, outlets and team access.</p></div>
     <section className="settings-org-card"><span className="settings-org-icon"><Building2 size={20}/></span><div><small>ORGANIZATION</small><h2>{session.organisation.name}</h2><p><code>{session.organisation.slug}</code><span>{session.organisation.timezone}</span><span>Currency ? INR</span></p></div><span className="settings-role-chip"><ShieldCheck size={14}/>{roleName(session.user.role)}</span></section>
-    <div className="settings-grid"><section className="content-card"><div className="card-heading"><div><h2>Outlets</h2><p>Your organisation locations</p></div><span className="count-badge">{outlets.data?.data?.length ?? '?'}</span></div>{outlets.isPending?<LoadingLine/>:outlets.isError?<InlineError message={outlets.error.message} onRetry={outlets.refetch}/>:<div className="outlet-list">{outlets.data.data.map(outlet=><div className="outlet-row" key={outlet._id}><span className="outlet-symbol"><Building2 size={15}/></span><div><strong>{outlet.name}</strong><small>{outlet.timezone}</small></div><span className={`status-pill ${outlet.isActive?'status-active':'status-inactive'}`}>{outlet.isActive?'Active':'Paused'}</span></div>)}</div>}{admin&&<CreateOutlet onCreated={async()=>{await cache.invalidateQueries({queryKey:['outlets']});setNotice('Outlet added.');}}/>}</section>
+    <div className="settings-grid"><section className="content-card"><div className="card-heading"><div><h2>Outlets</h2><p>Your organisation locations</p></div><span className="count-badge">{outlets.data?.data?.length ?? '?'}</span></div>{outlets.isPending?<LoadingLine/>:outlets.isError?<InlineError message={outlets.error.message} onRetry={outlets.refetch}/>:outlets.data.data.length===0?<EmptyState title="No outlets yet" message={admin?'Add your first kitchen below.':'Ask an administrator to add a kitchen.'}/>:<div className="outlet-list">{outlets.data.data.map(outlet=><div className="outlet-row" key={outlet._id}><span className="outlet-symbol"><Building2 size={15}/></span><div><strong>{outlet.name}</strong><small>{outlet.timezone}</small></div><span className={`status-pill ${outlet.isActive?'status-active':'status-inactive'}`}>{outlet.isActive?'Active':'Paused'}</span></div>)}</div>}{admin&&<CreateOutlet onCreated={async()=>{await cache.invalidateQueries({queryKey:['outlets']});setNotice('Outlet added.');}}/>}</section>
       <section className="content-card team-card"><div className="card-heading"><div><h2>Team access</h2><p>People and roles in this workspace</p></div><span className="count-badge">{users.data?.data?.length ?? (admin?'?':'')}</span></div>{admin?<>{users.isPending?<LoadingLine/>:users.isError?<InlineError message={users.error.message} onRetry={users.refetch}/>:<div className="user-list">{users.data.data.map(user=><UserRow key={user.id} user={user} currentUserId={session.user.id} onSaved={async()=>{await cache.invalidateQueries({queryKey:['users']});setNotice('Team access updated.');}}/>)}</div>}<CreateUser onCreated={async()=>{await cache.invalidateQueries({queryKey:['users']});setNotice('Team member added.');}}/></>:<div className="team-access-note"><Users size={17}/><span>Team member access is managed by your organisation administrator.</span></div>}</section></div>
     {outlets.isPending?<LoadingLine/>:outlets.isError?<InlineError message={outlets.error.message} onRetry={outlets.refetch}/>:<MenuManagement outlets={outlets.data?.data||[]} role={session.user.role} onSaved={async message=>{await cache.invalidateQueries({queryKey:['menu']});setNotice(message);}}/>}
   </section>;
@@ -270,5 +283,6 @@ function UserRow({ user, currentUserId, onSaved }) {
 }
 
 function LoadingLine() { return <div className="loading-line"><span/>Loading workspace data</div>; }
+function EmptyState({ title, message }) { return <div className="team-access-note"><Building2 size={17}/><span><strong>{title}</strong><br/>{message}</span></div>; }
 function InlineError({ message, onRetry }) { return <div className="inline-state" role="alert"><span>{message}</span><button onClick={onRetry}>Try again</button></div>; }
 function roleName(role) { return ({ admin: 'Administrator', manager: 'Manager', staff: 'Kitchen staff' })[role] || role; }
