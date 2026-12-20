@@ -26,9 +26,11 @@ from app.model_store import persist_outlet, restore_outlet
 CAT_FEATURES = ["item_id", "item_category", "meal", "storage_condition"]
 NUM_FEATURES = [
     "weekday", "month", "day_of_month", "is_weekend", "holiday", "exam", "event",
+    "weekday_sin", "weekday_cos", "year_day_sin", "year_day_cos",
     "expected_customer_count", "selling_price", "preparation_cost", "capacity",
     "shelf_life_hours", "lag_previous", "lag_same_weekday", "rolling_mean_7",
-    "rolling_mean_28", "previous_prepared", "previous_waste", "demand_variation",
+    "rolling_mean_28", "rolling_median_7", "same_weekday_mean_4",
+    "days_since_last", "previous_prepared", "previous_waste", "demand_variation",
 ]
 FEATURES = CAT_FEATURES + NUM_FEATURES
 MIN_RECORDS = int(os.getenv("MIN_MODEL_RECORDS", "28"))
@@ -83,6 +85,10 @@ def _feature_row(record, records, task: str, *, target_date=None, item_id=None, 
     prepared = [_number(row, "prepared") for row in group]
     same_weekday = [_target(row, "demand") for row in demand_rows if _day(_get(row, "date")).weekday() == target_date.weekday()]
     recent = demands[-7:]
+    prior_dates = [_day(_get(row, "date")) for row in group]
+    day_of_year = target_date.timetuple().tm_yday
+    weekday_angle = 2 * np.pi * target_date.weekday() / 7
+    year_angle = 2 * np.pi * (day_of_year - 1) / (366 if target_date.year % 4 == 0 else 365)
     return {
         "item_id": item_id,
         "item_category": str(_get(context, "item_category", "Uncategorised") or "Uncategorised"),
@@ -90,6 +96,8 @@ def _feature_row(record, records, task: str, *, target_date=None, item_id=None, 
         "storage_condition": str(_get(context, "storage_condition", "ambient") or "ambient"),
         "weekday": target_date.weekday(), "month": target_date.month, "day_of_month": target_date.day,
         "is_weekend": int(target_date.weekday() >= 5), "holiday": int(bool(_get(context, "holiday", False))),
+        "weekday_sin": float(np.sin(weekday_angle)), "weekday_cos": float(np.cos(weekday_angle)),
+        "year_day_sin": float(np.sin(year_angle)), "year_day_cos": float(np.cos(year_angle)),
         "exam": int(bool(_get(context, "exam", False))), "event": int(bool(_get(context, "event", False))),
         "expected_customer_count": _number(context, "expected_customer_count", _number(context, "customer_count")),
         "selling_price": _number(context, "selling_price"), "preparation_cost": _number(context, "preparation_cost"),
@@ -98,6 +106,9 @@ def _feature_row(record, records, task: str, *, target_date=None, item_id=None, 
         "lag_same_weekday": same_weekday[-1] if same_weekday else 0.0,
         "rolling_mean_7": float(np.mean(recent)) if recent else 0.0,
         "rolling_mean_28": float(np.mean(demands[-28:])) if demands else 0.0,
+        "rolling_median_7": float(np.median(recent)) if recent else 0.0,
+        "same_weekday_mean_4": float(np.mean(same_weekday[-4:])) if same_weekday else 0.0,
+        "days_since_last": float((target_date - prior_dates[-1]).days) if prior_dates else 0.0,
         "previous_prepared": prepared[-1] if prepared else 0.0,
         "previous_waste": wastes[-1] if wastes else 0.0,
         "demand_variation": float(np.std(recent)) if len(recent) > 1 else 0.0,

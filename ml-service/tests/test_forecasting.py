@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from app.forecasting import _metrics, _split
+from app.forecasting import _feature_row, _metrics, _split
 
 
 def test_chronological_split_keeps_each_service_date_in_one_fold():
@@ -34,3 +34,20 @@ def test_metrics_report_mae_rmse_and_r2_for_held_out_rows():
 
 def test_metrics_leave_r2_undefined_for_single_observation():
     assert _metrics([2], [1])["r2"] is None
+
+
+def test_features_are_calendar_cyclical_and_use_only_prior_item_history():
+    history = [
+        {"date": "2025-01-01", "item_id": "rice", "meal": "lunch", "prepared": 20, "unserved_leftover": 4},
+        {"date": "2025-01-08", "item_id": "rice", "meal": "lunch", "prepared": 30, "unserved_leftover": 5},
+        {"date": "2025-01-14", "item_id": "dal", "meal": "lunch", "prepared": 90, "unserved_leftover": 8},
+    ]
+    record = {"date": "2025-01-15", "item_id": "rice", "meal": "lunch"}
+
+    features = _feature_row(record, history, "demand")
+
+    assert features["lag_previous"] == 25
+    assert features["same_weekday_mean_4"] == 25
+    assert features["days_since_last"] == 7
+    assert abs(features["weekday_sin"]) <= 1
+    assert abs(features["year_day_cos"]) <= 1
