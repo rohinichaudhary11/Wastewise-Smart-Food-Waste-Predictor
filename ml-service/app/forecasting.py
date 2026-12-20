@@ -148,11 +148,23 @@ def _pipeline(params: dict) -> Pipeline:
 
 def _split(frame: pd.DataFrame):
     frame = frame.sort_values("date").reset_index(drop=True)
-    n = len(frame)
-    train_end = max(1, int(n * 0.7))
-    validation_end = max(train_end + 1, int(n * 0.85))
-    validation_end = min(validation_end, n - 1) if n > 1 else n
-    return frame.iloc[:train_end], frame.iloc[train_end:validation_end], frame.iloc[validation_end:]
+    dates = np.array(sorted(frame["date"].dropna().unique()))
+    if len(dates) < 3:
+        # Keep the chronological order when history is too short for three
+        # distinct dates; callers report the resulting empty evaluation folds.
+        first_end = max(1, len(frame) - 2)
+        second_end = max(first_end, len(frame) - 1)
+        return frame.iloc[:first_end], frame.iloc[first_end:second_end], frame.iloc[second_end:]
+    train_end = max(1, min(len(dates) - 2, int(len(dates) * 0.70)))
+    validation_end = max(train_end + 1, min(len(dates) - 1, int(len(dates) * 0.85)))
+    train_dates = set(dates[:train_end])
+    validation_dates = set(dates[train_end:validation_end])
+    test_dates = set(dates[validation_end:])
+    return (
+        frame.loc[frame["date"].isin(train_dates)],
+        frame.loc[frame["date"].isin(validation_dates)],
+        frame.loc[frame["date"].isin(test_dates)],
+    )
 
 
 def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
