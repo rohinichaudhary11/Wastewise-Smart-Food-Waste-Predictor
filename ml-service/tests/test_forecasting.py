@@ -1,7 +1,6 @@
 from datetime import date, timedelta
 
 import pandas as pd
-
 from app.forecasting import _feature_row, _metrics, _split
 
 
@@ -60,3 +59,16 @@ def test_features_are_calendar_cyclical_and_use_only_prior_item_history():
     assert features["days_since_last"] == 7
     assert abs(features["weekday_sin"]) <= 1
     assert abs(features["year_day_cos"]) <= 1
+
+
+def test_features_capture_historical_per_customer_demand_and_waste_rate():
+    history = [
+        {"date": "2025-01-01", "item_id": "rice", "meal": "lunch", "prepared": 20, "unserved_leftover": 4, "plate_waste": 2, "expected_customer_count": 10},
+        {"date": "2025-01-02", "item_id": "rice", "meal": "lunch", "prepared": 30, "unserved_leftover": 6, "plate_waste": 0, "expected_customer_count": 12},
+    ]
+    record = {"date": "2025-01-03", "item_id": "rice", "meal": "lunch"}
+
+    features = _feature_row(record, history, "demand")
+
+    assert features["demand_per_customer_28"] == 1.8
+    assert features["waste_rate_28"] == 0.25

@@ -1,5 +1,6 @@
-import pandas as pd
+import json
 
+import pandas as pd
 from prepare_training_dataset import prepare
 
 
@@ -18,6 +19,10 @@ def test_preparation_defaults_optional_fields_and_derives_targets(tmp_path):
     assert result.loc[0, "plate_waste"] == 0
     assert result.loc[0, "demand_quantity"] == 15
     assert result.loc[0, "waste_quantity"] == 5
+    metadata = json.loads(output.with_suffix(".csv.metadata.json").read_text(encoding="utf-8"))
+    assert metadata["input_rows"] == 2
+    assert metadata["rejected_rows"] == 1
+    assert metadata["row_count"] == 1
 
 
 def test_preparation_removes_non_finite_and_inconsistent_quantities(tmp_path):

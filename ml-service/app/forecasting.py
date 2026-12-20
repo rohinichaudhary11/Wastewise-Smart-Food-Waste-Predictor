@@ -27,6 +27,7 @@ CAT_FEATURES = ["item_id", "item_category", "meal", "storage_condition"]
 NUM_FEATURES = [
     "weekday", "month", "day_of_month", "is_weekend", "holiday", "exam", "event",
     "weekday_sin", "weekday_cos", "year_day_sin", "year_day_cos",
+    "demand_per_customer_28", "waste_rate_28",
     "expected_customer_count", "selling_price", "preparation_cost", "capacity",
     "shelf_life_hours", "lag_previous", "lag_same_weekday", "rolling_mean_7",
     "rolling_mean_28", "rolling_median_7", "same_weekday_mean_4",
@@ -83,6 +84,16 @@ def _feature_row(record, records, task: str, *, target_date=None, item_id=None, 
     demands = [_target(row, "demand") for row in demand_rows]
     wastes = [_target(row, "waste") for row in group]
     prepared = [_number(row, "prepared") for row in group]
+    demand_per_customer = [
+        demand / _number(row, "expected_customer_count", _number(row, "customer_count"))
+        for row, demand in zip(demand_rows, demands)
+        if _number(row, "expected_customer_count", _number(row, "customer_count")) > 0
+    ]
+    waste_rates = [
+        waste / _number(row, "prepared")
+        for row, waste in zip(group, wastes)
+        if _number(row, "prepared") > 0
+    ]
     same_weekday = [_target(row, "demand") for row in demand_rows if _day(_get(row, "date")).weekday() == target_date.weekday()]
     recent = demands[-7:]
     prior_dates = [_day(_get(row, "date")) for row in group]
@@ -98,6 +109,8 @@ def _feature_row(record, records, task: str, *, target_date=None, item_id=None, 
         "is_weekend": int(target_date.weekday() >= 5), "holiday": int(bool(_get(context, "holiday", False))),
         "weekday_sin": float(np.sin(weekday_angle)), "weekday_cos": float(np.cos(weekday_angle)),
         "year_day_sin": float(np.sin(year_angle)), "year_day_cos": float(np.cos(year_angle)),
+        "demand_per_customer_28": float(np.median(demand_per_customer[-28:])) if demand_per_customer else 0.0,
+        "waste_rate_28": float(np.median(waste_rates[-28:])) if waste_rates else 0.0,
         "exam": int(bool(_get(context, "exam", False))), "event": int(bool(_get(context, "event", False))),
         "expected_customer_count": _number(context, "expected_customer_count", _number(context, "customer_count")),
         "selling_price": _number(context, "selling_price"), "preparation_cost": _number(context, "preparation_cost"),
@@ -176,11 +189,18 @@ def _split(frame: pd.DataFrame):
     )
 
 
+def _date_range(frame: pd.DataFrame) -> dict | None:
+    if frame.empty:
+        return None
+    dates = frame["date"]
+    return {"start": min(dates).isoformat(), "end": max(dates).isoformat()}
+
+
 def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
     if frame.empty:
         raise ValueError(f"No valid {task} records were supplied.")
     if len(frame) < 4:
-        return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": {}, "training_records": len(frame), "validation_records": 0, "test_records": 0, "validation_metrics": {}, "test_metrics": {}, "baseline_metrics": {}, "baseline": "insufficient-history", "promoted": False, "residual_quantiles": {"p80": 0.0, "p90": 0.0}}
+        return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": {}, "training_records": len(frame), "fit_records": len(frame), "validation_records": 0, "test_records": 0, "split_dates": {"train": _date_range(frame), "validation": None, "test": None}, "validation_metrics": {}, "test_metrics": {}, "baseline_metrics": {}, "baseline": "insufficient-history", "promoted": False, "residual_quantiles": {"p80": 0.0, "p90": 0.0}}
     train, validation, test = _split(frame)
     candidates = []
     for params in _candidate_params():
@@ -201,7 +221,7 @@ def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
     residual_quantiles = {"p80": max(0.0, float(np.quantile(residuals, 0.8))), "p90": max(0.0, float(np.quantile(residuals, 0.9)))}
     joblib.dump({"pipeline": selected, "features": FEATURES, "task": task}, stage / f"{task}_xgboost_pipeline.joblib", compress=3)
     selected.named_steps["model"].get_booster().save_model(str(stage / f"{task}_xgboost_model.json"))
-    return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": params, "training_records": len(train), "validation_records": len(validation), "test_records": len(test), "validation_metrics": validation_metrics, "test_metrics": test_metrics, "baseline_metrics": baseline_metrics, "test_baseline_metrics": test_baseline_metrics, "baseline": "same-weekday lag / seven-day rolling mean", "promoted": bool(validation_metrics.get("mae", float("inf")) <= baseline_metrics.get("mae", float("inf"))), "residual_quantiles": residual_quantiles}
+    return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": params, "training_records": len(train), "fit_records": len(fit_frame), "validation_records": len(validation), "test_records": len(test), "split_dates": {"train": _date_range(train), "validation": _date_range(validation), "test": _date_range(test)}, "validation_metrics": validation_metrics, "test_metrics": test_metrics, "baseline_metrics": baseline_metrics, "test_baseline_metrics": test_baseline_metrics, "baseline": "same-weekday lag / seven-day rolling mean", "promoted": bool(validation_metrics.get("mae", float("inf")) <= baseline_metrics.get("mae", float("inf"))), "residual_quantiles": residual_quantiles}
 
 
 def train_outlet(request):

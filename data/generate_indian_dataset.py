@@ -49,6 +49,8 @@ MENU = [
 
 
 def generate(seed: int, start: date, days: int) -> list[dict[str, object]]:
+    if days < 1:
+        raise ValueError("days must be a positive integer")
     rng = random.Random(seed)
     rows = []
     for offset in range(days):

@@ -37,6 +37,9 @@ describe('tomorrow plan calculations', () => {
   it('calculates demand error and baseline quantiles', () => {
     const scored = [{ predicted: 12, actual: 10 }, { predicted: 9, actual: 10 }];
     expect(calculateMetrics(scored)).toMatchObject({ count: 2, mae: 1.5, wape: 0.15, bias: 0.5 });
+    expect(calculateMetrics([{ predicted: 12, actual: 10 }, { predicted: 19, actual: 20 }])).toMatchObject({ rmse: Math.sqrt(2.5), r2: 0.9 });
+    expect(calculateMetrics([{ predicted: 5, actual: 5 }]).r2).toBeNull();
+    expect(calculateMetrics([])).toMatchObject({ rmse: null, r2: null });
     expect(quantile([10, 20], 0.8)).toBe(18);
   });
 });

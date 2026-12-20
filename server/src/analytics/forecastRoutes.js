@@ -290,10 +290,20 @@ function quantile(values, fraction) {
   return values[lower] + (values[upper] - values[lower]) * (position - lower);
 }
 function calculateMetrics(records) {
-  if (!records.length) return { count: 0, mae: null, wape: null, bias: null };
+  if (!records.length) return { count: 0, mae: null, rmse: null, r2: null, wape: null, bias: null };
   const errors = records.map(row => row.predicted - row.actual);
   const denominator = records.reduce((sum, row) => sum + Math.abs(row.actual), 0);
-  return { count: records.length, mae: errors.reduce((sum, value) => sum + Math.abs(value), 0) / records.length, wape: denominator ? errors.reduce((sum, value) => sum + Math.abs(value), 0) / denominator : null, bias: errors.reduce((sum, value) => sum + value, 0) / records.length };
+  const squaredError = errors.reduce((sum, value) => sum + value ** 2, 0);
+  const meanActual = records.reduce((sum, row) => sum + row.actual, 0) / records.length;
+  const totalVariance = records.reduce((sum, row) => sum + (row.actual - meanActual) ** 2, 0);
+  return {
+    count: records.length,
+    mae: errors.reduce((sum, value) => sum + Math.abs(value), 0) / records.length,
+    rmse: Math.sqrt(squaredError / records.length),
+    r2: records.length > 1 && totalVariance > 0 ? 1 - squaredError / totalVariance : null,
+    wape: denominator ? errors.reduce((sum, value) => sum + Math.abs(value), 0) / denominator : null,
+    bias: errors.reduce((sum, value) => sum + value, 0) / records.length
+  };
 }
 
 export { baselineForecast, calculateMetrics, fallbackPrediction, getExpectedCustomerCount, median, quantile, roundUpToBatch };
