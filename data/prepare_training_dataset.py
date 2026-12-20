@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 REQUIRED = {"date", "item_id", "item_category", "meal", "prepared_quantity", "sold_quantity", "leftover_quantity"}
@@ -21,14 +22,23 @@ def prepare(source: Path, output: Path, source_name: str, license_name: str, syn
     if missing:
         raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce").dt.date
+    for column in ("plate_waste", "selling_price", "preparation_cost"):
+        if column not in frame:
+            frame[column] = 0.0
     for column in ("prepared_quantity", "sold_quantity", "leftover_quantity", "plate_waste", "selling_price", "preparation_cost"):
         if column in frame:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
     frame = frame.dropna(subset=["date", "item_id", "item_category", "meal", "prepared_quantity", "sold_quantity", "leftover_quantity"])
-    numeric = ["prepared_quantity", "sold_quantity", "leftover_quantity", "plate_waste"]
-    frame = frame.loc[(frame[numeric].fillna(0) >= 0).all(axis=1)]
+    quantity_columns = ["prepared_quantity", "sold_quantity", "leftover_quantity", "plate_waste"]
+    finite = np.isfinite(frame[quantity_columns].to_numpy(dtype=float)).all(axis=1)
+    frame = frame.loc[finite & (frame[quantity_columns] >= 0).all(axis=1)]
+    frame = frame.loc[
+        (frame["sold_quantity"] <= frame["prepared_quantity"])
+        & (frame["leftover_quantity"] <= frame["prepared_quantity"])
+        & (frame["plate_waste"] <= frame["sold_quantity"])
+    ]
     frame = frame.drop_duplicates(subset=["date", "item_id", "meal"], keep="last")
-    frame["plate_waste"] = frame.get("plate_waste", 0).fillna(0)
+    frame["plate_waste"] = frame["plate_waste"].fillna(0)
     frame["demand_quantity"] = frame["sold_quantity"]
     frame["waste_quantity"] = frame["leftover_quantity"] + frame["plate_waste"]
     frame["dataset_source"] = source_name
