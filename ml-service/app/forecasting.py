@@ -198,11 +198,12 @@ def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
     selected.fit(fit_frame[FEATURES], fit_frame["target"])
     test_prediction = np.maximum(0.0, selected.predict(test[FEATURES])) if len(test) else np.array([])
     test_metrics = _metrics(test["target"], test_prediction) if len(test) else {}
+    test_baseline_metrics = _metrics(test["target"], _baseline(test)) if len(test) else {}
     residuals = validation["target"].to_numpy(dtype=float) - np.maximum(0.0, candidates[0][2].predict(validation[FEATURES])) if len(validation) else np.array([0.0])
     residual_quantiles = {"p80": max(0.0, float(np.quantile(residuals, 0.8))), "p90": max(0.0, float(np.quantile(residuals, 0.9)))}
     joblib.dump({"pipeline": selected, "features": FEATURES, "task": task}, stage / f"{task}_xgboost_pipeline.joblib", compress=3)
     selected.named_steps["model"].get_booster().save_model(str(stage / f"{task}_xgboost_model.json"))
-    return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": params, "training_records": len(frame), "validation_records": len(validation), "test_records": len(test), "validation_metrics": validation_metrics, "test_metrics": test_metrics, "baseline_metrics": baseline_metrics, "baseline": "same-weekday lag / seven-day rolling mean", "promoted": bool(validation_metrics.get("mae", float("inf")) <= baseline_metrics.get("mae", float("inf"))), "residual_quantiles": residual_quantiles}
+    return {"task": task, "algorithm": "XGBoostRegressor", "features": FEATURES, "params": params, "training_records": len(train), "validation_records": len(validation), "test_records": len(test), "validation_metrics": validation_metrics, "test_metrics": test_metrics, "baseline_metrics": baseline_metrics, "test_baseline_metrics": test_baseline_metrics, "baseline": "same-weekday lag / seven-day rolling mean", "promoted": bool(validation_metrics.get("mae", float("inf")) <= baseline_metrics.get("mae", float("inf"))), "residual_quantiles": residual_quantiles}
 
 
 def train_outlet(request):

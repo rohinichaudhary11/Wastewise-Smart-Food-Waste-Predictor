@@ -47,6 +47,9 @@ def test_training_saves_independent_xgboost_models_and_both_prediction_apis(monk
     assert set(manifest["tasks"]) == {"demand", "waste"}
     assert manifest["tasks"]["demand"]["test_metrics"]["mae"] >= 0
     assert manifest["tasks"]["waste"]["test_metrics"]["mae"] >= 0
+    for task in manifest["tasks"].values():
+        assert {"mae", "rmse", "r2"}.issubset(task["test_metrics"])
+        assert {"mae", "rmse", "r2"}.issubset(task["test_baseline_metrics"])
     prediction_body = {"outlet_id": "outlet-a", "item_id": "rice-id", "meal": "lunch", "prediction_date": "2025-02-06", "history": _records(), "expected_customer_count": 80, "item_category": "Rice and Biryani"}
     demand = api("POST", "/predict/demand", headers=KEY, json=prediction_body)
     waste = api("POST", "/predict/waste", headers=KEY, json=prediction_body)
