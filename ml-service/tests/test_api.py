@@ -92,3 +92,20 @@ def test_prediction_rejects_history_on_or_after_prediction_date(monkeypatch):
     request = {"outlet_id": "outlet-a", "item_id": "rice-id", "meal": "lunch", "prediction_date": "2025-01-08", "history": _records(8)}
     response = api("POST", "/predict/demand", headers=KEY, json=request)
     assert response.status_code == 422
+
+
+def test_waste_prediction_has_explicit_cold_start_and_historical_fallback(monkeypatch):
+    monkeypatch.setenv("ML_INTERNAL_API_KEY", "test-only-internal-key")
+    body = {"outlet_id": "new-outlet", "item_id": "rice-id", "meal": "lunch", "prediction_date": "2025-01-10", "history": []}
+    empty = api("POST", "/predict/waste", headers=KEY, json=body)
+    assert empty.status_code == 200
+    assert empty.json()["data"]["prediction"] is None
+    assert empty.json()["data"]["confidence"] == "none"
+
+    body["history"] = _records(6)
+    historical = api("POST", "/predict/waste", headers=KEY, json=body)
+    assert historical.status_code == 200
+    result = historical.json()["data"]
+    assert result["prediction"] >= 0
+    assert result["method"] == "historical_waste_median"
+    assert result["confidence"] == "low"

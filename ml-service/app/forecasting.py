@@ -272,6 +272,13 @@ def _prediction(request, task: str):
     target_date = _day(_get(request, "prediction_date"))
     history = list(_get(request, "history", []))
     matching = [row for row in history if str(_get(row, "item_id")) == item_id and _get(row, "meal") == meal and _day(_get(row, "date")) < target_date]
+    if task == "waste":
+        waste_values = [_target(row, "waste") for row in matching]
+        if len(waste_values) < MIN_RECORDS:
+            if not waste_values:
+                return {"prediction": None, "unit": "recorded serving unit", "method": "insufficient-history", "confidence": "none", "model_version": "insufficient-history", "history_count": 0, "reasons": ["No prior service records are available for a waste estimate."]}
+            recent_waste = waste_values[-28:]
+            return {"prediction": float(np.median(recent_waste)), "p80": float(np.quantile(recent_waste, 0.8)), "p90": float(np.quantile(recent_waste, 0.9)), "unit": "recorded serving unit", "method": "historical_waste_median", "confidence": "low", "model_version": "waste-baseline-v1", "history_count": len(waste_values), "reasons": [f"Historical waste median used because fewer than {MIN_RECORDS} matching records are available for XGBoost."]}
     if task == "demand":
         usable = [row for row in matching if not bool(_get(row, "sold_out", False))]
         demands = [_target(row, "demand") for row in usable]
@@ -286,6 +293,9 @@ def _prediction(request, task: str):
             return {"p50": center, "p80": max(center, float(p80)), "p90": max(center, float(p90)), "method": "same_weekday_median", "confidence": "low", "model_version": "baseline-v1", "unit": "recorded serving unit", "reasons": [f"Baseline retained until {MIN_RECORDS} uncensored records are available for XGBoost."]}
     artifact, task_info = _load_task(outlet_id, task)
     if artifact is None:
+        if task == "waste":
+            waste_values = [_target(row, "waste") for row in matching[-28:]]
+            return {"prediction": float(np.median(waste_values)), "p80": float(np.quantile(waste_values, 0.8)), "p90": float(np.quantile(waste_values, 0.9)), "unit": "recorded serving unit", "method": "historical_waste_median", "confidence": "low", "model_version": "waste-baseline-v1", "history_count": len(matching), "reasons": ["Historical waste median used because no trained waste model is available."]}
         raise ValueError("No trained XGBoost model is available. Train the outlet model first.")
     features = _feature_row(request, history, task, target_date=target_date, item_id=item_id, meal=meal, context=request)
     value = max(0.0, float(artifact["pipeline"].predict(pd.DataFrame([features], columns=FEATURES))[0]))
