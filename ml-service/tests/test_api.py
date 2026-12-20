@@ -73,3 +73,22 @@ def test_cold_start_preserves_manager_estimate_and_baseline(monkeypatch, tmp_pat
     baseline = api("POST", "/predict", headers=KEY, json={"outlet_id": "outlet-b", "item_id": "rice-id", "meal": "lunch", "prediction_date": "2025-01-15", "history": _records(14)})
     assert baseline.status_code == 200
     assert baseline.json()["data"]["model_version"] == "baseline-v1"
+
+
+def test_training_rejects_inconsistent_or_duplicate_service_records(monkeypatch):
+    monkeypatch.setenv("ML_INTERNAL_API_KEY", "test-only-internal-key")
+    invalid = _records(1)
+    invalid[0]["unserved_leftover"] = invalid[0]["prepared"] + 1
+    response = api("POST", "/train", headers=KEY, json={"outlet_id": "outlet-a", "records": invalid})
+    assert response.status_code == 422
+
+    duplicate = _records(1) * 2
+    response = api("POST", "/train", headers=KEY, json={"outlet_id": "outlet-a", "records": duplicate})
+    assert response.status_code == 422
+
+
+def test_prediction_rejects_history_on_or_after_prediction_date(monkeypatch):
+    monkeypatch.setenv("ML_INTERNAL_API_KEY", "test-only-internal-key")
+    request = {"outlet_id": "outlet-a", "item_id": "rice-id", "meal": "lunch", "prediction_date": "2025-01-08", "history": _records(8)}
+    response = api("POST", "/predict/demand", headers=KEY, json=request)
+    assert response.status_code == 422
