@@ -31,3 +31,18 @@ def test_preparation_removes_non_finite_and_inconsistent_quantities(tmp_path):
     ).to_csv(source, index=False)
 
     assert prepare(source, output, "fixture", "CC0", False) == 0
+
+
+def test_blank_optional_values_default_without_dropping_valid_record(tmp_path):
+    source = tmp_path / "source.csv"
+    output = tmp_path / "clean.csv"
+    pd.DataFrame([{
+        "date": "2025-01-01", "item_id": "rice", "item_category": "Rice", "meal": "lunch",
+        "prepared_quantity": 20, "sold_quantity": 15, "leftover_quantity": 5,
+        "plate_waste": None, "selling_price": None, "preparation_cost": None,
+    }]).to_csv(source, index=False)
+
+    assert prepare(source, output, "fixture", "CC0", False) == 1
+    result = pd.read_csv(output)
+    assert result.loc[0, "plate_waste"] == 0
+    assert result.loc[0, "selling_price"] == 0

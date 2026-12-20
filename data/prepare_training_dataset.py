@@ -28,6 +28,9 @@ def prepare(source: Path, output: Path, source_name: str, license_name: str, syn
     for column in ("prepared_quantity", "sold_quantity", "leftover_quantity", "plate_waste", "selling_price", "preparation_cost"):
         if column in frame:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    # Optional values may be blank in public CSVs; blanks should not silently
+    # discard otherwise valid service records.
+    frame[["plate_waste", "selling_price", "preparation_cost"]] = frame[["plate_waste", "selling_price", "preparation_cost"]].fillna(0)
     frame = frame.dropna(subset=["date", "item_id", "item_category", "meal", "prepared_quantity", "sold_quantity", "leftover_quantity"])
     quantity_columns = ["prepared_quantity", "sold_quantity", "leftover_quantity", "plate_waste"]
     finite = np.isfinite(frame[quantity_columns].to_numpy(dtype=float)).all(axis=1)
@@ -35,10 +38,10 @@ def prepare(source: Path, output: Path, source_name: str, license_name: str, syn
     frame = frame.loc[
         (frame["sold_quantity"] <= frame["prepared_quantity"])
         & (frame["leftover_quantity"] <= frame["prepared_quantity"])
+        & (frame["sold_quantity"] + frame["leftover_quantity"] <= frame["prepared_quantity"])
         & (frame["plate_waste"] <= frame["sold_quantity"])
     ]
     frame = frame.drop_duplicates(subset=["date", "item_id", "meal"], keep="last")
-    frame["plate_waste"] = frame["plate_waste"].fillna(0)
     frame["demand_quantity"] = frame["sold_quantity"]
     frame["waste_quantity"] = frame["leftover_quantity"] + frame["plate_waste"]
     frame["dataset_source"] = source_name

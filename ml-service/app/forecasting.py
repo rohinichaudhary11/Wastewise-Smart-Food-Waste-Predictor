@@ -161,11 +161,9 @@ def _split(frame: pd.DataFrame):
     frame = frame.sort_values("date").reset_index(drop=True)
     dates = np.array(sorted(frame["date"].dropna().unique()))
     if len(dates) < 3:
-        # Keep the chronological order when history is too short for three
-        # distinct dates; callers report the resulting empty evaluation folds.
-        first_end = max(1, len(frame) - 2)
-        second_end = max(first_end, len(frame) - 1)
-        return frame.iloc[:first_end], frame.iloc[first_end:second_end], frame.iloc[second_end:]
+        # Never split records from the same service date across folds. With
+        # fewer than three dates there is no honest three-way evaluation.
+        return frame, frame.iloc[0:0], frame.iloc[0:0]
     train_end = max(1, min(len(dates) - 2, int(len(dates) * 0.70)))
     validation_end = max(train_end + 1, min(len(dates) - 1, int(len(dates) * 0.85)))
     train_dates = set(dates[:train_end])

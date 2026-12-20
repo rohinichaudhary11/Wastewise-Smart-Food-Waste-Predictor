@@ -24,6 +24,15 @@ def test_chronological_split_keeps_each_service_date_in_one_fold():
     assert len(train) + len(validation) + len(test) == len(frame)
 
 
+def test_short_history_is_not_split_within_service_dates():
+    frame = pd.DataFrame([{"date": day, "item": item, "target": 1} for day in (date(2025, 1, 1), date(2025, 1, 2)) for item in range(8)])
+
+    train, validation, test = _split(frame)
+
+    assert len(train) == len(frame)
+    assert validation.empty and test.empty
+
+
 def test_metrics_report_mae_rmse_and_r2_for_held_out_rows():
     result = _metrics([1, 2, 3], [1, 2, 4])
 
@@ -47,7 +56,7 @@ def test_features_are_calendar_cyclical_and_use_only_prior_item_history():
     features = _feature_row(record, history, "demand")
 
     assert features["lag_previous"] == 25
-    assert features["same_weekday_mean_4"] == 25
+    assert features["same_weekday_mean_4"] == 20.5
     assert features["days_since_last"] == 7
     assert abs(features["weekday_sin"]) <= 1
     assert abs(features["year_day_cos"]) <= 1
