@@ -3,7 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Activity, ArrowRight, Building2, Check, CircleAlert, Leaf, LogOut, Moon, Plus, ShieldCheck, Sun, Users, BarChart3, ChefHat, Clock3, Sparkles, Sprout, TrendingDown, Utensils, Menu, X, MoveUpRight, Recycle, ChevronRight, Eye, EyeOff, LockKeyhole, LayoutDashboard, ClipboardEdit, BrainCircuit, ChartNoAxesCombined, Lightbulb, History, Settings as SettingsIcon, Search, Bell } from 'lucide-react';
+import { Activity, ArrowRight, Building2, Check, CircleAlert, Leaf, LogOut, Moon, Plus, ShieldCheck, Sun, Users, BarChart3, ChefHat, Clock3, Sparkles, Sprout, TrendingDown, Utensils, Menu, X, MoveUpRight, Recycle, ChevronRight, Eye, EyeOff, LockKeyhole, LayoutDashboard, ClipboardEdit, BrainCircuit, ChartNoAxesCombined, Lightbulb, History, Settings as SettingsIcon, Search, Bell, Command, Wifi, CircleHelp, Zap, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { apiFetch, fetchSession, signIn, signOut, signUp } from './api.js';
 import { loginSchema, outletSchema, registerSchema, userSchema } from './schemas.js';
 import Operations, { MenuManagement } from './Operations.jsx';
@@ -12,6 +12,7 @@ import './theme.css';
 import './landing.css';
 import './auth-premium.css';
 import './app-shell.css';
+import './ui-enhancements.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } } });
 const timezones = ['Asia/Kolkata', ...[...new Set(Intl.supportedValuesOf?.('timeZone') || ['America/Los_Angeles', 'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland'])].filter(timezone => timezone !== 'Asia/Kolkata').sort()];
@@ -181,6 +182,9 @@ function Workspace({ session }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const activeSection = location.pathname.split('/')[2] || 'dashboard';
   const toggleTheme = () => setTheme(current => {
     const next = current === 'dark' ? 'light' : 'dark';
@@ -197,6 +201,12 @@ function Workspace({ session }) {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
     return () => { window.removeEventListener('keydown', closeOnEscape); document.body.style.overflow = ''; };
   }, [mobileOpen]);
+  useEffect(() => {
+    const updateOnline = () => setIsOnline(navigator.onLine);
+    const openPalette = event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setCommandOpen(true); } };
+    window.addEventListener('online', updateOnline); window.addEventListener('offline', updateOnline); window.addEventListener('keydown', openPalette);
+    return () => { window.removeEventListener('online', updateOnline); window.removeEventListener('offline', updateOnline); window.removeEventListener('keydown', openPalette); };
+  }, []);
   const admin = session.user.role === 'admin';
   const outlets = useQuery({ queryKey: ['outlets'], queryFn: () => apiFetch('/outlets') });
   const users = useQuery({ queryKey: ['users'], queryFn: () => apiFetch('/users'), enabled: admin });
@@ -228,26 +238,50 @@ function Workspace({ session }) {
   const dateLabel = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone }).format(new Date());
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(new Date()));
   const greeting = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+  const commandItems = [
+    { label: 'Log today’s food', hint: 'Daily entry', icon: ClipboardEdit, path: '/app/daily-entry' },
+    { label: 'View AI preparation plan', hint: 'Predictions', icon: BrainCircuit, path: '/app/ai-predictions' },
+    { label: 'Review waste analytics', hint: 'Insights', icon: ChartNoAxesCombined, path: '/app/waste-analytics' },
+    { label: 'Open recommendations', hint: 'Ideas for your team', icon: Lightbulb, path: '/app/recommendations' },
+    { label: 'Manage workspace settings', hint: 'Organisation & team', icon: SettingsIcon, path: '/app/settings' }
+  ];
+  const filteredCommands = commandItems.filter(item => `${item.label} ${item.hint}`.toLowerCase().includes(commandQuery.toLowerCase()));
+  const openCommand = path => { setCommandOpen(false); setCommandQuery(''); setMobileOpen(false); navigate(path); };
 
   return <div className={`app-shell theme-${theme}`}>
+    <a className="skip-to-content" href="#workspace-content">Skip to content</a>
     <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} hidden={!mobileOpen}/>
     <aside className={`app-sidebar${mobileOpen ? ' mobile-open' : ''}`}>
       <Link className="app-brand" to="/app/dashboard" onClick={() => setMobileOpen(false)}><span className="app-brand-mark"><Leaf size={20}/></span><span>WasteWise<small>SMART FOOD INSIGHTS</small></span></Link>
-      <span className="sidebar-section-label">WORKSPACE</span>
+      <span className="sidebar-section-label">WORKSPACE <span className="sidebar-live-dot" title="Workspace is live"/></span>
       <nav className="app-sidebar-nav" aria-label="Main navigation">{navItems.map(({ key, label, icon: Icon }) => <Link key={key} to={`/app/${key}`} className={`app-sidebar-link${activeSection === key ? ' active' : ''}`} aria-current={activeSection === key ? 'page' : undefined} onClick={() => setMobileOpen(false)}><Icon size={17}/><span>{label}</span>{key === 'ai-predictions'&&<span className="nav-ai-dot"/>}</Link>)}</nav>
       <div className="sidebar-bottom"><div className="sidebar-impact"><span><Sprout size={15}/> Less waste, more good.</span><small>One thoughtful service at a time.</small></div><button className="app-sidebar-link sidebar-logout" type="button" onClick={logout} disabled={loggingOut}><LogOut size={17}/><span>{loggingOut ? 'Signing out…' : 'Logout'}</span></button></div>
     </aside>
     <div className="app-main">
       <header className="app-topbar"><div className="topbar-mobile"><button className="mobile-menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><Link className="app-brand compact-brand" to="/app/dashboard"><span className="app-brand-mark"><Leaf size={18}/></span><span>WasteWise</span></Link></div>
-        <div className="topbar-heading"><span>{dateLabel}</span><strong>Good {greeting}, {firstName}!</strong></div>
+        <div className="topbar-heading"><span>{dateLabel}</span><strong>Good {greeting}, {firstName}!</strong><div className="topbar-breadcrumb"><span>Workspace</span><ChevronRight size={11}/><span>{navItems.find(item => item.key === activeSection)?.label || 'Dashboard'}</span></div></div>
+        <div className="workspace-topbar-quick-actions"><span className={`connection-status ${isOnline ? 'is-online' : 'is-offline'}`} title={isOnline ? 'Connected to WasteWise' : 'You are offline'}><Wifi size={13}/><span>{isOnline ? 'Live' : 'Offline'}</span></span><button className="quick-add-button" type="button" onClick={() => navigate('/app/daily-entry')}><Plus size={14}/><span>Quick entry</span></button></div>
         <div className="topbar-actions"><button className="topbar-icon-button" type="button" aria-label="Open history and reports" title="History and reports" onClick={() => navigate('/app/history-reports')}><Search size={17}/></button><button className="topbar-icon-button" type="button" aria-label="View alerts" title="Waste alerts" onClick={() => navigate('/app/waste-analytics')}><Bell size={17}/><i/></button><div className="topbar-organisation"><span>{session.organisation.name}</span><small>{session.organisation.slug}</small></div><button className="topbar-profile" type="button" title={`${session.user.name} - ${roleName(session.user.role)}`} onClick={() => navigate('/app/settings')}><span className="profile-avatar">{session.user.name.split(' ').map(part => part[0]).slice(0,2).join('').toUpperCase()}</span><span className="profile-name">{session.user.name}</span></button><button className="theme-toggle app-theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark'?<Sun size={15}/>:<Moon size={15}/>}</button></div>
       </header>
-      <main className="app-page-content">
+      <main className="app-page-content" id="workspace-content">
+        {activeSection === 'dashboard' && <WorkspacePulse onAction={openCommand}/>} 
         {activeSection === 'settings' ? <SettingsView session={session} outlets={outlets} users={users} admin={admin} setNotice={setNotice} cache={cache}/> : <Operations key={activeSection} outletsQuery={outlets} role={session.user.role} initialView={operationView} hideNavigation onNavigate={goToOperation} timezone={timezone}/>}
         {notice&&<div className="notice-bar" role="status"><Check size={15}/>{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}><X size={15}/></button></div>}
       </main>
     </div>
   </div>;
+}
+
+function WorkspacePulse({ onAction }) {
+  return <><section className="workspace-pulse" aria-label="Workspace highlights"><div className="pulse-title"><span className="pulse-icon"><Zap size={15}/></span><div><strong>Make today’s plan count</strong><p>Your workspace is ready for a fresh food entry.</p></div></div><div className="pulse-stats"><span><CheckCircle2 size={14}/> Data sync ready</span><span><CalendarDays size={14}/> Today’s log open</span></div><div className="pulse-actions"><button type="button" onClick={() => onAction('/app/daily-entry')}>Add food data <ArrowRight size={14}/></button><button className="pulse-secondary" type="button" onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}><Command size={13}/> Search actions</button></div></section><section className="workspace-focus-grid" aria-label="Workspace shortcuts"><FocusCard icon={ClipboardEdit} title="Record service" copy="Capture prepared, consumed and leftover quantities." path="/app/daily-entry" onAction={onAction}/><FocusCard icon={BrainCircuit} title="Plan tomorrow" copy="Review the next preparation range from your history." path="/app/ai-predictions" onAction={onAction}/><FocusCard icon={ChartNoAxesCombined} title="Spot patterns" copy="See where waste is trending across your kitchen." path="/app/waste-analytics" onAction={onAction}/><FocusCard icon={Lightbulb} title="Get a suggestion" copy="Turn your latest records into a practical next step." path="/app/recommendations" onAction={onAction}/></section></>;
+}
+
+function FocusCard({ icon: Icon, title, copy, path, onAction }) { return <button className="focus-card" type="button" onClick={() => onAction(path)}><span className="focus-card-icon"><Icon size={15}/></span><span><strong>{title}</strong><small>{copy}</small></span><ArrowUpRight size={14}/></button>; }
+
+function CommandPalette({ query, setQuery, items, onClose, onSelect }) {
+  const inputRef = useRef(null);
+  useEffect(() => { inputRef.current?.focus(); const close = event => event.key === 'Escape' && onClose(); window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [onClose]);
+  return <div className="command-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="command-palette" role="dialog" aria-modal="true" aria-label="Search workspace"><div className="command-search"><Search size={17}/><input ref={inputRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search a workspace action..." aria-label="Search workspace actions"/><kbd>ESC</kbd></div><div className="command-list">{items.length ? items.map(({ label, hint, icon: Icon, path }) => <button key={path} type="button" onClick={() => onSelect(path)}><span className="command-item-icon"><Icon size={16}/></span><span><strong>{label}</strong><small>{hint}</small></span><ChevronRight size={15}/></button>) : <div className="command-empty"><CircleHelp size={20}/><strong>No matching actions</strong><span>Try searching for dashboard, food, or settings.</span></div>}</div><footer><span><Command size={12}/> Navigate quickly</span><span>WasteWise workspace</span></footer></section></div>;
 }
 
 function SettingsView({ session, outlets, users, admin, setNotice, cache }) {
