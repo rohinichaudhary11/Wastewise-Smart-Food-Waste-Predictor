@@ -72,6 +72,7 @@ def _group_history(records, target_date, item_id, meal):
 
 
 def _feature_row(record, records, task: str, *, target_date=None, item_id=None, meal=None, context=None):
+    """Build the model features for one item, meal and date."""
     target_date = target_date or _day(_get(record, "date"))
     item_id = item_id or str(_get(record, "item_id"))
     meal = meal or str(_get(record, "meal"))
