@@ -18,6 +18,7 @@ export async function requestMl(path, options = {}) {
   return response.json();
 }
 
+/** Train models for an outlet from its daily logs. */
 export async function trainOutlet({ organisationId, outletId, createdBy = null }) {
   const outlet = await Outlet.findOne({ _id: outletId, organisation: organisationId, isActive: true }).lean();
   if (!outlet) return null;
