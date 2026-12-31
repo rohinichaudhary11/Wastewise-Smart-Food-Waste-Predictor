@@ -16,6 +16,7 @@ REQUIRED = {"date", "item_id", "item_category", "meal", "prepared_quantity", "so
 
 
 def prepare(source: Path, output: Path, source_name: str, license_name: str, synthetic: bool) -> int:
+    """Check that a source CSV has the required columns before preparing training data."""
     frame = pd.read_csv(source)
     missing = REQUIRED - set(frame.columns)
     if missing:
