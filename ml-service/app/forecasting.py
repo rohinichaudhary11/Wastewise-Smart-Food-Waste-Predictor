@@ -185,6 +185,7 @@ def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
 
 
 def train_outlet(request):
+    """Train the forecasting models for one outlet."""
     outlet_id = str(_get(request, "outlet_id"))
     records = list(_get(request, "records", []))
     dates = [_day(_get(row, "date")) for row in records]
