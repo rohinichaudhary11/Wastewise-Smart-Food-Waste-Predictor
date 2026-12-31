@@ -157,6 +157,7 @@ def _split(frame: pd.DataFrame):
 
 
 def _fit_task(frame: pd.DataFrame, task: str, stage: Path) -> dict:
+    """Fit the model for a single forecasting task from the supplied records."""
     if frame.empty:
         raise ValueError(f"No valid {task} records were supplied.")
     if len(frame) < 4:
