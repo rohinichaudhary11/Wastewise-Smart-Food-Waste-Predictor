@@ -112,6 +112,7 @@ function summarize(logs) {
   return { prepared, consumed, waste, wasteCost, soldOutCount, recordCount: logs.length, trend: pattern(days), wasteByCategory: [...categories.values()].sort((a, b) => b.waste - a.waste), unitBreakdown: [...units.values()], weekdayPatterns: pattern(weekdays), mealPatterns: pattern(mealMap), itemBreakdown, topItems: [...items.values()].sort((a, b) => b.wasteCost - a.wasteCost).slice(0, 8) };
 }
 function addGroup(map, key, prepared, waste, count, consumed = 0) { const value = map.get(key) || { prepared: 0, consumed: 0, waste: 0, count: 0 }; value.prepared += prepared; value.consumed += consumed; value.waste += waste; value.count += count; map.set(key, value); }
+/** Derive findings by comparing groups with the overall waste rate. */
 function createInsights(logs, metrics) {
   if (logs.length < 5 || !metrics.prepared) return [];
   const baseline = metrics.waste / metrics.prepared;
