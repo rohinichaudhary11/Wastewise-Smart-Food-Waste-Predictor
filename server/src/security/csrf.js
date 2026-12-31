@@ -12,6 +12,7 @@ export function createCsrfToken() {
   return `${nonce}.${sign(nonce)}`;
 }
 
+/** Check that the cookie and submitted CSRF tokens agree and are correctly signed. */
 export function isValidCsrfToken(cookieValue, submittedValue) {
   if (typeof cookieValue !== 'string' || typeof submittedValue !== 'string') return false;
   const [nonce, signature, extra] = cookieValue.split('.');
