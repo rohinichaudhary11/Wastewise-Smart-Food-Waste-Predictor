@@ -196,6 +196,7 @@ router.patch('/:forecastId/decision', requireRole('admin', 'manager'), async (re
   } catch (error) { next(error); }
 });
 
+/** Find the requested outlet, replying with an error if the id is invalid. */
 async function resolveOutlet(outletId, organisationId, res) {
   if (!mongoose.isValidObjectId(outletId)) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Choose a valid outlet.' } });
