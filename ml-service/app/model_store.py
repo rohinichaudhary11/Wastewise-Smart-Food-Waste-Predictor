@@ -38,6 +38,7 @@ def _bucket():
 
 
 def restore_outlet(root: Path, outlet_hash: str, force: bool = False) -> None:
+    """Restore an outlet's saved models from shared storage."""
     bucket = _bucket()
     if bucket is None:
         return
