@@ -1,6 +1,7 @@
 import { CalendarEvent, DailyLog, MenuItem, ModelRun, Outlet } from '../models/index.js';
 import { config } from '../config.js';
 
+/** Call the ML service with the internal API key. */
 export async function requestMl(path, options = {}) {
   if (!config.ML_INTERNAL_API_KEY) throw Object.assign(new Error('ML service is not configured.'), { status: 503, code: 'ML_SERVICE_UNAVAILABLE' });
   let response;
