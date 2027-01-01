@@ -6,6 +6,7 @@ import * as models from './src/models/index.js';
 const app = createApp();
 let databasePromise;
 
+/** Connect to MongoDB once per instance and make sure the indexes exist. */
 async function ensureDatabase() {
   if (mongoose.connection.readyState === 1) return;
   databasePromise ??= mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 })
