@@ -7,6 +7,7 @@ function sign(nonce) {
   return createHmac('sha256', config.CSRF_SECRET).update(nonce).digest('base64url');
 }
 
+/** Create a random nonce with an HMAC signature for CSRF protection. */
 export function createCsrfToken() {
   const nonce = randomBytes(32).toString('base64url');
   return `${nonce}.${sign(nonce)}`;
