@@ -27,6 +27,7 @@ export async function requireAuth(req, res, next) {
   } catch (error) { next(error); }
 }
 
+/** Allow the request only for users with one of the listed roles. */
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.auth || !roles.includes(req.auth.role)) {
