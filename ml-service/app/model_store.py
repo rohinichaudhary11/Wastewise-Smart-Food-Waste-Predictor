@@ -22,6 +22,7 @@ _SYNC_TTL_SECONDS = 30
 
 
 def _bucket():
+    """Return the model storage bucket, or None when no database is configured."""
     global _client
     uri = os.getenv("MODEL_MONGODB_URI", "").strip()
     if not uri:
