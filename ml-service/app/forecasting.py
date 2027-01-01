@@ -245,6 +245,7 @@ def _load_task(outlet_id: str, task: str):
 
 
 def _prediction(request, task: str):
+    """Forecast one item and meal for an outlet."""
     outlet_id = str(_get(request, "outlet_id"))
     item_id = str(_get(request, "item_id"))
     meal = str(_get(request, "meal"))
